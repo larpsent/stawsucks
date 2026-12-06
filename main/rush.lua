@@ -6,7 +6,6 @@ local SaveManager  = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))(
 
 local GunModule = require(game:GetService("ReplicatedStorage").Modules.Weapons.GunModule)
 
-
 local Options = getgenv().Options
 local Toggles = getgenv().Toggles
 
@@ -15,7 +14,7 @@ Library.ShowCustomCursor = true
 Library.NotifySide = "Left"
 
 local Window = Library:CreateWindow({
-    Title = "Rush | by apple sauce",
+    Title = "Rush | by staws and jaden ggs",
     Center = true,
     AutoShow = true,
     Resizable = true,
@@ -31,6 +30,7 @@ local Tabs = {
     Hitbox          = Window:AddTab("Hitbox"),
     ESP             = Window:AddTab("ESP"),
     Skins           = Window:AddTab("Skins"),
+    Device          = Window:AddTab("Device"),
     ["UI Settings"] = Window:AddTab("UI Settings"),
 }
 
@@ -59,11 +59,11 @@ AimGroup:AddToggle("SmoothLock", {
     Default = false,
     Tooltip = "Pulls mouse toward target each frame",
 }):AddKeyPicker("SmoothLockKey", {
-    Default = "None",
+    Default         = "None",
     SyncToggleState = false,
-    Mode    = "Toggle",   -- default mode
-    Text    = "Smooth Lock Key",
-    NoUI    = false,
+    Mode            = "Toggle",
+    Text            = "Smooth Lock Key",
+    NoUI            = false,
 })
 
 AimGroup:AddDropdown("SmoothLockMode", {
@@ -211,6 +211,36 @@ ESPGroup:AddToggle("ESPWallCheck", {
 ESPGroup:AddLabel("ESP Color"):AddColorPicker("ESPColor", {
     Default = Color3.fromRGB(255, 50, 50),
     Title   = "ESP Color",
+})
+
+-- ── device tab ────────────────────────────────────────────────────────────────
+local DeviceGroup = Tabs.Device:AddLeftGroupbox("Device Spoofer")
+
+DeviceGroup:AddDropdown("SpoofDevice", {
+    Values  = { "PC", "Mobile", "Console" },
+    Default = 1,
+    Multi   = false,
+    Text    = "Spoof As",
+})
+
+DeviceGroup:AddButton({
+    Text = "Apply",
+    Func = function()
+        local Players = game:GetService("Players")
+        local lp2 = Players.LocalPlayer
+        lp2:SetAttribute("Platform", Options.SpoofDevice.Value)
+        Library:Notify("Spoofed as " .. Options.SpoofDevice.Value, 3)
+    end,
+})
+
+DeviceGroup:AddButton({
+    Text = "Reset",
+    Func = function()
+        local Players = game:GetService("Players")
+        local lp2 = Players.LocalPlayer
+        lp2:SetAttribute("Platform", nil)
+        Library:Notify("Platform reset", 2)
+    end,
 })
 
 -- ═════════════════════════════════════════════════════════════════════════════
@@ -369,6 +399,21 @@ task.spawn(function()
 end)
 
 -- ── smooth lock ───────────────────────────────────────────────────────────────
+local smoothLockDown = false
+UIS.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    local key = Options.SmoothLockKey and Options.SmoothLockKey.Value
+    if key and key ~= "None" and input.KeyCode == Enum.KeyCode[key] then
+        smoothLockDown = true
+    end
+end)
+UIS.InputEnded:Connect(function(input)
+    local key = Options.SmoothLockKey and Options.SmoothLockKey.Value
+    if key and key ~= "None" and input.KeyCode == Enum.KeyCode[key] then
+        smoothLockDown = false
+    end
+end)
+
 local function moveMouseTo(x, y)
     local mousePos = UIS:GetMouseLocation()
     local dx, dy = x - mousePos.X, y - mousePos.Y
@@ -387,11 +432,12 @@ RunService.RenderStepped:Connect(function()
     if mode == "Always" then
         active = true
     elseif mode == "Hold" then
-        active = Options.SmoothLockKey and Options.SmoothLockKey:IsDown() or false
-    else -- Toggle
+        active = smoothLockDown
+    else
         active = Toggles.SmoothLock.Value
     end
     if not active then return end
+
     local cam = workspace.CurrentCamera
     if not cam then return end
 
@@ -416,7 +462,6 @@ RunService.RenderStepped:Connect(function()
     if not best then return end
     if Toggles.AntiKatana.Value and targetIsDeflecting(best) then return end
 
-    -- wall check
     local camPos = cam.CFrame.Position
     local wallParams = RaycastParams.new()
     wallParams.FilterDescendantsInstances = { lp.Character, best.Parent }
@@ -434,7 +479,7 @@ local triggering = false
 
 RunService.Heartbeat:Connect(function()
     if not Toggles.Triggerbot.Value or triggering then return end
-    if Toggles.TriggerScopeOnly.Value and not GunModule.isAiming then return end  -- ADD THIS LINE
+    if Toggles.TriggerScopeOnly.Value and not GunModule.isAiming then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
 
@@ -491,9 +536,9 @@ RunService.Heartbeat:Connect(function()
         if next(hbOriginals) then restoreHitboxes() end
         return
     end
-    local sz      = Options.HitboxSize.Value or 10
-    local mode    = Options.HitboxMode.Value or "Add"
-    local myTeam  = lp.Team
+    local sz     = Options.HitboxSize.Value or 10
+    local mode   = Options.HitboxMode.Value or "Add"
+    local myTeam = lp.Team
 
     for _, model in ipairs(workspace:GetChildren()) do
         local hum = model:FindFirstChildOfClass("Humanoid")
@@ -545,26 +590,6 @@ local function worldToViewport(pos)
     return Vector2.new(sp.X, sp.Y), vis, sp.Z
 end
 
-local function getModelBounds(model)
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-    local any = false
-    for _, part in ipairs(model:GetDescendants()) do
-        if not part:IsA("BasePart") then continue end
-        local sp, vis = cam:WorldToViewportPoint(part.Position)
-        if vis then
-            minX = math.min(minX, sp.X)
-            minY = math.min(minY, sp.Y)
-            maxX = math.max(maxX, sp.X)
-            maxY = math.max(maxY, sp.Y)
-            any = true
-        end
-    end
-    if not any then return nil end
-    return minX, minY, maxX, maxY
-end
-
 RunService.RenderStepped:Connect(function()
     if not Toggles.ESPEnabled.Value then
         for model in pairs(espDrawings) do removeESP(model) end
@@ -593,7 +618,6 @@ RunService.RenderStepped:Connect(function()
         local root = model:FindFirstChild("HumanoidRootPart")
         if not root then removeESP(model); continue end
 
-        -- wall check for ESP
         if Toggles.ESPWallCheck.Value then
             local rp = RaycastParams.new()
             rp.FilterDescendantsInstances = { lp.Character, model }
@@ -625,8 +649,8 @@ RunService.RenderStepped:Connect(function()
         local headPos = head and head.Position or root.Position + Vector3.new(0, 1.5, 0)
         local footPos = root.Position - Vector3.new(0, 3, 0)
 
-        local topSP,  topVis  = worldToViewport(headPos + Vector3.new(0, 0.5, 0))
-        local botSP,  botVis  = worldToViewport(footPos)
+        local topSP, topVis = worldToViewport(headPos + Vector3.new(0, 0.5, 0))
+        local botSP, botVis = worldToViewport(footPos)
 
         if not (topVis and botVis) then
             for _, obj in pairs(d) do obj.Visible = false end
@@ -638,7 +662,6 @@ RunService.RenderStepped:Connect(function()
         local left   = topSP.X - width / 2
         local top2   = topSP.Y
 
-        -- box
         if Toggles.ESPBox.Value then
             d.box.Position = Vector2.new(left, top2)
             d.box.Size     = Vector2.new(width, height)
@@ -648,7 +671,6 @@ RunService.RenderStepped:Connect(function()
             d.box.Visible = false
         end
 
-        -- name
         if Toggles.ESPName.Value then
             local displayName = owner and owner.DisplayName or model.Name
             d.name.Text     = displayName
@@ -659,7 +681,6 @@ RunService.RenderStepped:Connect(function()
             d.name.Visible = false
         end
 
-        -- health bar
         if Toggles.ESPHealth.Value then
             local ratio      = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
             local barX       = left - 6
@@ -667,19 +688,18 @@ RunService.RenderStepped:Connect(function()
             local barBot     = top2 + height
             local barFillBot = top2 + height * (1 - ratio)
             local hColor     = Color3.fromRGB(math.floor(255*(1-ratio)), math.floor(255*ratio), 0)
-            d.healthBg.From  = Vector2.new(barX, barTop)
-            d.healthBg.To    = Vector2.new(barX, barBot)
+            d.healthBg.From    = Vector2.new(barX, barTop)
+            d.healthBg.To      = Vector2.new(barX, barBot)
             d.healthBg.Visible = true
-            d.health.From    = Vector2.new(barX, barFillBot)
-            d.health.To      = Vector2.new(barX, barBot)
-            d.health.Color   = hColor
-            d.health.Visible = true
+            d.health.From      = Vector2.new(barX, barFillBot)
+            d.health.To        = Vector2.new(barX, barBot)
+            d.health.Color     = hColor
+            d.health.Visible   = true
         else
             d.health.Visible   = false
             d.healthBg.Visible = false
         end
 
-        -- distance
         if Toggles.ESPDistance.Value then
             local dist = math.floor((cam.CFrame.Position - root.Position).Magnitude)
             d.dist.Text     = dist .. "m"
@@ -690,7 +710,6 @@ RunService.RenderStepped:Connect(function()
             d.dist.Visible = false
         end
 
-        -- tracers
         if Toggles.ESPTracers.Value then
             d.tracer.From    = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y)
             d.tracer.To      = Vector2.new(topSP.X, top2 + height)
@@ -701,7 +720,6 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- clean up dead models
     for model in pairs(espDrawings) do
         if not seen[model] then removeESP(model) end
     end
@@ -795,9 +813,7 @@ task.defer(function()
     for weaponName, skinName in pairs(cache) do
         if skinName == "Default" then continue end
         local attr = SkinDefs.equippedAttr(weaponName)
-        if attr then
-            lp:SetAttribute(attr, skinName)
-        end
+        if attr then lp:SetAttribute(attr, skinName) end
     end
     Library:Notify("Skins restored", 3)
 end)
