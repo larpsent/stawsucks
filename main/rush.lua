@@ -66,13 +66,6 @@ AimGroup:AddToggle("SmoothLock", {
     NoUI            = false,
 })
 
-AimGroup:AddDropdown("SmoothLockMode", {
-    Values  = { "Toggle", "Hold", "Always" },
-    Default = 1,
-    Multi   = false,
-    Text    = "Smooth Lock Mode",
-})
-
 AimGroup:AddSlider("SmoothLockStrength", {
     Text     = "Smooth Strength",
     Default  = 10,
@@ -427,15 +420,7 @@ local function moveMouseTo(x, y)
 end
 
 RunService.RenderStepped:Connect(function()
-    local mode = Options.SmoothLockMode and Options.SmoothLockMode.Value or "Toggle"
-    local active
-    if mode == "Always" then
-        active = true
-    elseif mode == "Hold" then
-        active = smoothLockDown
-    else
-        active = Toggles.SmoothLock.Value
-    end
+    local active = Toggles.SmoothLock.Value
     if not active then return end
 
     local cam = workspace.CurrentCamera
