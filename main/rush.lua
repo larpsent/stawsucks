@@ -14,7 +14,7 @@ Library.ShowCustomCursor = true
 Library.NotifySide = "Left"
 
 local Window = Library:CreateWindow({
-    Title = "Rush | by staws and jaden ggs",
+    Title = "Rush | by apple sauce",
     Center = true,
     AutoShow = true,
     Resizable = true,
@@ -96,6 +96,12 @@ MiscGroup:AddDropdown("TargetPart", {
     Default = 1,
     Multi   = false,
     Text    = "Target Part",
+})
+
+MiscGroup:AddToggle("ClosestPart", {
+    Text    = "Closest Part",
+    Default = false,
+    Tooltip = "Aims at whichever body part is closest to crosshair instead of fixed target part",
 })
 
 MiscGroup:AddToggle("TeamCheck", {
@@ -219,9 +225,7 @@ DeviceGroup:AddDropdown("SpoofDevice", {
 DeviceGroup:AddButton({
     Text = "Apply",
     Func = function()
-        local Players = game:GetService("Players")
-        local lp2 = Players.LocalPlayer
-        lp2:SetAttribute("Platform", Options.SpoofDevice.Value)
+        lp:SetAttribute("Platform", Options.SpoofDevice.Value)
         Library:Notify("Spoofed as " .. Options.SpoofDevice.Value, 3)
     end,
 })
@@ -229,9 +233,7 @@ DeviceGroup:AddButton({
 DeviceGroup:AddButton({
     Text = "Reset",
     Func = function()
-        local Players = game:GetService("Players")
-        local lp2 = Players.LocalPlayer
-        lp2:SetAttribute("Platform", nil)
+        lp:SetAttribute("Platform", nil)
         Library:Notify("Platform reset", 2)
     end,
 })
@@ -284,6 +286,14 @@ local function getEnemyModels()
     return t
 end
 
+-- ── all parts list (used by closest part mode) ────────────────────────────────
+local ALL_PARTS = {
+    "Head", "UpperTorso", "LowerTorso", "HumanoidRootPart",
+    "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+    "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg",
+    "LeftHand", "RightHand", "LeftFoot", "RightFoot",
+}
+
 -- ── target list ───────────────────────────────────────────────────────────────
 local activeTargets = {}
 
@@ -305,13 +315,28 @@ local function getClosestTarget()
     if not cam then return nil end
     local center = cam.ViewportSize / 2
     local best, bestDist = nil, cfg.fov
-    for _, part in ipairs(activeTargets) do
-        if not (part and part.Parent) then continue end
-        local sp, on = cam:WorldToViewportPoint(part.Position)
-        if not on then continue end
-        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-        if d < bestDist then bestDist, best = d, part end
+
+    if Toggles.ClosestPart.Value then
+        for _, model in ipairs(getEnemyModels()) do
+            for _, pn in ipairs(ALL_PARTS) do
+                local part = model:FindFirstChild(pn)
+                if not (part and part.Parent) then continue end
+                local sp, on = cam:WorldToViewportPoint(part.Position)
+                if not on then continue end
+                local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                if d < bestDist then bestDist, best = d, part end
+            end
+        end
+    else
+        for _, part in ipairs(activeTargets) do
+            if not (part and part.Parent) then continue end
+            local sp, on = cam:WorldToViewportPoint(part.Position)
+            if not on then continue end
+            local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+            if d < bestDist then bestDist, best = d, part end
+        end
     end
+
     return best
 end
 
@@ -392,21 +417,6 @@ task.spawn(function()
 end)
 
 -- ── smooth lock ───────────────────────────────────────────────────────────────
-local smoothLockDown = false
-UIS.InputBegan:Connect(function(input, gp)
-    if gp then return end
-    local key = Options.SmoothLockKey and Options.SmoothLockKey.Value
-    if key and key ~= "None" and input.KeyCode == Enum.KeyCode[key] then
-        smoothLockDown = true
-    end
-end)
-UIS.InputEnded:Connect(function(input)
-    local key = Options.SmoothLockKey and Options.SmoothLockKey.Value
-    if key and key ~= "None" and input.KeyCode == Enum.KeyCode[key] then
-        smoothLockDown = false
-    end
-end)
-
 local function moveMouseTo(x, y)
     local mousePos = UIS:GetMouseLocation()
     local dx, dy = x - mousePos.X, y - mousePos.Y
@@ -420,9 +430,7 @@ local function moveMouseTo(x, y)
 end
 
 RunService.RenderStepped:Connect(function()
-    local active = Toggles.SmoothLock.Value
-    if not active then return end
-
+    if not Toggles.SmoothLock.Value then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
 
@@ -430,18 +438,31 @@ RunService.RenderStepped:Connect(function()
     local best, bestDist = nil, Options.FOV.Value or 180
     local center = cam.ViewportSize / 2
 
-    for _, model in ipairs(workspace:GetChildren()) do
-        local hum  = model:FindFirstChildOfClass("Humanoid")
-        local part = model:FindFirstChild(Options.TargetPart.Value or "Head")
-        if not (hum and hum.Health > 0 and part) then continue end
-        if isOwnCharacter(model) then continue end
-        if model:GetAttribute("KDecoy") then continue end
-        local owner = Players:GetPlayerFromCharacter(model)
-        if Toggles.TeamCheck.Value and myTeam ~= nil and owner and owner.Team == myTeam then continue end
-        local sp, on = cam:WorldToViewportPoint(part.Position)
-        if not on then continue end
-        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-        if d < bestDist then bestDist, best = d, part end
+    if Toggles.ClosestPart.Value then
+        for _, model in ipairs(getEnemyModels()) do
+            for _, pn in ipairs(ALL_PARTS) do
+                local part = model:FindFirstChild(pn)
+                if not (part and part.Parent) then continue end
+                local sp, on = cam:WorldToViewportPoint(part.Position)
+                if not on then continue end
+                local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                if d < bestDist then bestDist, best = d, part end
+            end
+        end
+    else
+        for _, model in ipairs(workspace:GetChildren()) do
+            local hum  = model:FindFirstChildOfClass("Humanoid")
+            local part = model:FindFirstChild(Options.TargetPart.Value or "Head")
+            if not (hum and hum.Health > 0 and part) then continue end
+            if isOwnCharacter(model) then continue end
+            if model:GetAttribute("KDecoy") then continue end
+            local owner = Players:GetPlayerFromCharacter(model)
+            if Toggles.TeamCheck.Value and myTeam ~= nil and owner and owner.Team == myTeam then continue end
+            local sp, on = cam:WorldToViewportPoint(part.Position)
+            if not on then continue end
+            local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+            if d < bestDist then bestDist, best = d, part end
+        end
     end
 
     if not best then return end
@@ -503,8 +524,11 @@ end)
 local hbOriginals = {}
 
 local function restoreHitboxes()
-    for part, sz in pairs(hbOriginals) do
-        if part and part.Parent then part.Size = sz end
+    for part, data in pairs(hbOriginals) do
+        if part and part.Parent then
+            part.Size = data.Size
+            part.LocalTransparencyModifier = data.LTM or 0
+        end
     end
     hbOriginals = {}
 end
@@ -536,14 +560,15 @@ RunService.Heartbeat:Connect(function()
             local part = model:FindFirstChild(pn)
             if not (part and part:IsA("BasePart")) then continue end
             if not hbOriginals[part] then
-                hbOriginals[part] = part.Size
+                hbOriginals[part] = { Size = part.Size, LTM = part.LocalTransparencyModifier }
             end
             if mode == "Add" then
-                local orig = hbOriginals[part]
+                local orig = hbOriginals[part].Size
                 part.Size = Vector3.new(orig.X + sz, orig.Y + sz, orig.Z + sz)
             else
                 part.Size = Vector3.new(sz, sz, sz)
             end
+            part.LocalTransparencyModifier = 1
         end
     end
 end)
