@@ -222,7 +222,6 @@ DeviceGroup:AddButton({
     game:GetService("Players").LocalPlayer:SetAttribute("Platform", Options.SpoofDevice.Value)
     Library:Notify("Spoofed as " .. Options.SpoofDevice.Value, 3)
 end,
-    end,
 })
 
 DeviceGroup:AddButton({
@@ -231,7 +230,6 @@ DeviceGroup:AddButton({
     game:GetService("Players").LocalPlayer:SetAttribute("Platform", nil)
     Library:Notify("Platform reset", 2)
 end,
-    end,
 })
 
 -- ═════════════════════════════════════════════════════════════════════════════
