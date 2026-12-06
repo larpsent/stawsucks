@@ -60,7 +60,7 @@ AimGroup:AddToggle("SmoothLock", {
     Tooltip = "Pulls mouse toward target each frame",
 }):AddKeyPicker("SmoothLockKey", {
     Default         = "None",
-    SyncToggleState = false,
+    SyncToggleState = true,
     Mode            = "Toggle",
     Text            = "Smooth Lock Key",
     NoUI            = false,
