@@ -58,12 +58,6 @@ AimGroup:AddToggle("SmoothLock", {
     Text    = "Smooth Lock",
     Default = false,
     Tooltip = "Pulls mouse toward target each frame",
-}):AddKeyPicker("SmoothLockKey", {
-    Default         = "None",
-    SyncToggleState = true,
-    Mode            = "Toggle",
-    Text            = "Smooth Lock Key",
-    NoUI            = false,
 })
 
 AimGroup:AddSlider("SmoothLockStrength", {
@@ -225,16 +219,18 @@ DeviceGroup:AddDropdown("SpoofDevice", {
 DeviceGroup:AddButton({
     Text = "Apply",
     Func = function()
-        lp:SetAttribute("Platform", Options.SpoofDevice.Value)
-        Library:Notify("Spoofed as " .. Options.SpoofDevice.Value, 3)
+    game:GetService("Players").LocalPlayer:SetAttribute("Platform", Options.SpoofDevice.Value)
+    Library:Notify("Spoofed as " .. Options.SpoofDevice.Value, 3)
+end,
     end,
 })
 
 DeviceGroup:AddButton({
     Text = "Reset",
     Func = function()
-        lp:SetAttribute("Platform", nil)
-        Library:Notify("Platform reset", 2)
+    game:GetService("Players").LocalPlayer:SetAttribute("Platform", nil)
+    Library:Notify("Platform reset", 2)
+end,
     end,
 })
 
